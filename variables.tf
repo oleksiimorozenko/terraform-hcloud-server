@@ -54,3 +54,15 @@ variable "common_firewall_ids" {
   type        = list(number)
   default     = []
 }
+
+variable "manage_inline_network" {
+  description = "When true (default), each server's `network` blocks are emitted inline from var.servers[*].networks. Set false to suppress inline blocks — required when adopting existing servers via `terraform import`, since the hcloud provider does not populate inline `network` blocks during import (see the Adopting Existing Servers section of the README). When false, manage attachments via separate `hcloud_server_network` resources outside this module."
+  type        = bool
+  default     = true
+}
+
+variable "manage_inline_public_net" {
+  description = "When true (default), each server's `public_net` block is emitted inline from var.servers[*].public_net. Set false to suppress — same import-limitation reason as manage_inline_network. When false, manage primary IP attachments via `hcloud_primary_ip.assignee_id` outside this module; the inline `ipv4_enabled`/`ipv6_enabled` toggles become unmanaged via TF in that mode."
+  type        = bool
+  default     = true
+}

@@ -50,7 +50,7 @@ resource "hcloud_server" "this" {
   allow_deprecated_images    = each.value.allow_deprecated_images
 
   dynamic "network" {
-    for_each = each.value.networks
+    for_each = var.manage_inline_network ? each.value.networks : []
     content {
       network_id = network.value.network_id
       ip         = network.value.ip
@@ -59,7 +59,7 @@ resource "hcloud_server" "this" {
   }
 
   dynamic "public_net" {
-    for_each = each.value.public_net != null ? [each.value.public_net] : []
+    for_each = var.manage_inline_public_net && each.value.public_net != null ? [each.value.public_net] : []
     content {
       ipv4_enabled = public_net.value.ipv4_enabled
       ipv6_enabled = public_net.value.ipv6_enabled

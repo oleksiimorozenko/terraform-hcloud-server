@@ -253,6 +253,45 @@ module "servers" {
 6. **Use common_*** variables** to reduce duplication.
 7. **Generate SSH keys** via the ssh-key module.
 
+## Adopting Existing Servers
+
+Importing servers created outside this module (HC console, another TF
+workspace, hand-rolled) has a known limitation in the upstream hcloud
+provider: `terraform import` for `hcloud_server` does not populate the
+inline `network` or `public_net` blocks. The imported state has those
+blocks empty even when the actual server is attached to a network or
+has a primary IP. As a result, plan shows phantom `+ network` /
+`+ public_net` diffs that fail on apply (the provider tries to attach
+an already-attached network).
+
+To adopt existing servers cleanly:
+
+1. Set `manage_inline_network = false` and `manage_inline_public_net = false`
+   when calling the module. This suppresses the inline blocks so the
+   module's resource definition matches the empty post-import state.
+2. Manage private-network attachments via `hcloud_server_network`
+   resources outside this module. They import cleanly with
+   `<server_id>-<network_id>`.
+3. Manage primary IP attachments from the IP side — set `assignee_id`
+   on `hcloud_primary_ip` rather than `public_net.ipv4` on the server.
+4. Import each resource:
+   ```bash
+   terraform import 'module.servers.hcloud_server.this["name"]' <server_id>
+   terraform import 'hcloud_server_network.example["name"]' '<server_id>-<network_id>'
+   terraform import 'hcloud_primary_ip.example["name"]' <primary_ip_id>
+   ```
+5. Run `terraform plan` and verify no diff on the server resource.
+
+### Trade-offs in this mode
+
+- `ipv4_enabled` and `ipv6_enabled` (which live inside the `public_net`
+  block) cannot be managed via TF when `manage_inline_public_net = false`.
+  Set these once at server creation in the HC console.
+- Switching `manage_inline_network` back to true after import will
+  re-introduce the original import problem (state has no inline block;
+  config does; provider tries to add). Treat this as a one-way decision
+  per workspace.
+
 ## Lifecycle Considerations
 
 The module uses `ignore_changes` for:
